@@ -4,25 +4,27 @@ A small standalone addon with UI tweaks that Blizzard's UI doesn't offer on its 
 
 ## Features
 
-- **Tooltip health bar**: health bar and percentage on unit tooltips, with adjustable bar height and text size.
-- **Target of target**: shows who the hovered unit is targeting, right in the tooltip.
-- **Chat bubbles**: custom font size and outline for chat bubbles.
 - **World map zoomed on player**: the world map always opens on your zone, centered on your character, and follows you while it's open (drag the map to stop, double-click it to follow again). Each map remembers the zoom you leave it at with the mouse wheel; maps you haven't zoomed yet use the last zoom you set. Entering a new zone with the map open switches to its map. Based on [Persistent World Map](https://www.curseforge.com/wow/addons/persistent-world-map) by LudiusMaximus (MIT License).
 - **Windowed map size**: a slider (% of Blizzard's size) that resizes the windowed map frame itself (not its scale), keeping the map's shape, so text and icons stay the same size. Made for Leatrix Maps' simple map frame.
 - **Quest icons on continent maps**: the continent and Azeroth maps show an icon for every quest in your log from every zone (Blizzard only shows the tracked one there), with a slider for the icon size. Hover for the objectives; click to track the quest and open its zone. Idea from OpenMap's "Quests from every zone".
-
-- **Pawn tooltip cache**: fixes the FPS drop while an item tooltip is open with Pawn enabled. On Forever, Pawn re-reads the item's stats through a hidden tooltip on every tooltip refresh; its result is now reused for a few seconds (cleared when Pawn resets or your gear changes). Pawn's code is not modified.
-- **EllesmereUI character sheet outline**: adds an outline (or thick outline) to the text EllesmereUI shows beside each item slot of the character sheet (item stats, weapon DPS, enchant).
-- **Baganator combat guard**: stops the ADDON_ACTION_BLOCKED error when the bag key is pressed in combat with Baganator; optionally toggles the bags once combat ends.
-- **Baganator: keep bag layout while open**: in the category view the bag is arranged only when it opens. Selling, disenchanting or opening/closing a vendor no longer move items; gone items always leave an empty hole until the bag is closed, and new items go at the end of their category.
+- **EllesmereUI Theme**: one options section with a checkbox per skin:
+  - **Flight map**: gives the flight master's map the EllesmereUI window style (EllesmereUI skins the gossip window but not the flight map). Uses EllesmereUI's third-party skin API; turning it off needs a /reload.
+  - **NeedRoll**: gives NeedRoll's window the EllesmereUI style (backdrop, border, close button, tabs, search box, panes, buttons). Works on NeedRoll's **Native** style; its Modern, Dark and ElvUI styles are left alone, as are the parts NeedRoll draws itself (rows, cards, scroll lines, text colors). NeedRoll's code is not modified; turning it off needs a /reload.
+  - **TrueSpy**: gives TrueSpy's windows the EllesmereUI style: flat panel color with a thin grey border in place of TrueSpy's theme and accent border, plus EllesmereUI buttons, close buttons, checkboxes, input boxes and scroll bars. TrueSpy's window opacity and names-only mode keep working; its secure click-to-target rows are never touched. TrueSpy's code is not modified; turning it off needs a /reload.
+  - **Forever Trinket Menu**: the same for Forever Trinket Menu: its bars, item list, pinned bars, options and side windows get the flat EllesmereUI panel and border, plus EllesmereUI buttons, close buttons, checkboxes and input boxes. Its border options (normal, thin, none) keep working. Item icons are cropped with a 1px black border, whichever of its skins is picked. Its secure combat lists keep their look. Turning it off needs a /reload.
+  - **LayerSwap**: gives LayerSwap's panel, mini bar, menus and options page the flat EllesmereUI panel and border, plus EllesmereUI buttons, close button, checkboxes and sliders. Its background sliders and Panel edges option keep working. LayerSwap's code is not modified; turning it off needs a /reload.
+  - **Forever Dungeon Journal**: gives the journal's windows the flat EllesmereUI panel and border in place of the parchment and the per-dungeon colors, plus EllesmereUI buttons, close buttons, checkboxes and scroll bars. Colors with a meaning (done, item quality) are kept. The journal's dark mode is always on with it. Its files are not modified; turning it off needs a /reload.
+  - **Spy**: gives Spy's list, alert, statistics and options windows the EllesmereUI style, with EllesmereUI buttons, close buttons, checkboxes, dropdowns and scroll bars. The alert keeps the border color of its warning, and the list's bars keep the texture and colors set in Spy. Its files are not modified; turning it off needs a /reload.
+  - **Auctionator**: gives Auctionator's auction house tabs (Shopping, Selling, Cancelling, Auctionator) the same EllesmereUI style as the rest of the auction house: house tabs in one row with Buy / Sell / Auctions (with the accent underline on the open one), its panels stripped into the window, flat dialogs, and EllesmereUI buttons, input boxes, checkboxes, dropdowns, scroll bars, list headers and item slots. Result rows keep Auctionator's look, as the auction house's own rows do. Its files are not modified; turning it off needs a /reload.
+  - **Profession Cooldown Tracker Forever**: gives its cooldown and options windows the flat EllesmereUI panel and border, white titles and headings, squared icons, and EllesmereUI buttons, close button, checkboxes, input boxes, sliders and scroll bar; the sort radio buttons stay round with the dot in the accent color. Its Background opacity and Show window border options keep working. Its files are not modified; turning it off needs a /reload.
 - **Hide Zygor world map button**: hides the button (and its POI menu) that Zygor Guides adds to the world map border.
-- **Hide Battle.net friend toasts**: hides the pop-up when a Battle.net friend comes online (and optionally offline). Forever's Social options don't show this setting, but the client has it (CVars `showToastOnline` / `showToastOffline`); ZavahTweaks just sets them.
+- **Profession cooldowns in chat**: on login and `/reload`, writes the remaining time of every cooldown tracked by Profession Cooldown Tracker Forever to the chat, for all your characters (ready ones in green). Disabled cooldowns and entries hidden in its window are skipped. Only does something when that addon is loaded; its files are not modified.
 
 Every feature can be toggled on or off on its own.
 
 ## Requirements
 
-None. When **EllesmereUI** is installed, ZavahTweaks picks up its class colors and font, and skips its own target-of-target line if EllesmereUI's "Show Unit Target" is on.
+None. The **EllesmereUI Theme** skins only do something when EllesmereUI is installed.
 
 ## Installation
 

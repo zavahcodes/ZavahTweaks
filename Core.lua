@@ -1,7 +1,6 @@
 -------------------------------------------------------------------------------
---  ZavahTweaks: core. Saved settings, a tiny module registry, shared
---  secret-value/color helpers and a single unit-tooltip post call that every
---  tooltip module registers into.
+--  ZavahTweaks: core. Saved settings, a tiny module registry, a shared
+--  secret-value helper and the EllesmereUI skin registration.
 --
 --  Adding a feature = one file in Modules/ that calls ns.RegisterModule{...}
 --  and one line in the .toc. The core merges its defaults into the saved
@@ -53,61 +52,26 @@ local issecretvalue = issecretvalue
 function ns.IsSecret(v)
     return issecretvalue and issecretvalue(v) or false
 end
-local IsSecret = ns.IsSecret
-
--- r, g, b for a class token (EllesmereUI's palette first, then Blizzard's), or nil.
-function ns.ClassColor(classToken)
-    if not classToken or IsSecret(classToken) then return nil end
-    if EllesmereUI and EllesmereUI.GetClassColor then
-        local c = EllesmereUI.GetClassColor(classToken)
-        if c then return c.r, c.g, c.b end
-    end
-    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[classToken]
-    if c then return c.r, c.g, c.b end
-end
-
--- Clean (non-secret, existing) unit token for a unit tooltip, or nil. data.guid from the
--- tooltip's own data pass is the identity; "mouseover" is only accepted when it provably
--- maps to that guid, so a lagging cursor-focus token never misattributes the tooltip.
-function ns.ResolveTooltipUnit(tt, data)
-    local guid = data and data.guid
-    if guid and IsSecret(guid) then guid = nil end
-    local ok, _, u = pcall(tt.GetUnit, tt)
-    if ok and u and not IsSecret(u) and UnitExists(u) then
-        return u
-    end
-    if guid and UnitTokenFromGUID then
-        local tu = UnitTokenFromGUID(guid)
-        if tu and not IsSecret(tu) and UnitExists(tu) then return tu end
-    end
-    if guid and UnitExists("mouseover") then
-        local mg = UnitGUID("mouseover")
-        if mg and not IsSecret(mg) and mg == guid then return "mouseover" end
-    end
-    return nil
-end
 
 -------------------------------------------------------------------------------
---  Unit tooltip dispatcher. Callbacks run as fn(tt, unit, data); unit may be
---  nil (modules hide their extras then).
+--  EllesmereUI skins. EllesmereUI.RegisterSkin keeps only the first
+--  registration per name, so ZavahTweaks registers once and every skin
+--  module adds its callback here: fn(S), S being EllesmereUI's skin API
+--  (EllesmereUI/SKINNING_API.md). It runs once at PLAYER_LOGIN, after our
+--  ADDON_LOADED (so ns.db is the saved one), and only while EllesmereUI's
+--  Blizzard Skins+ > Third-Party Addons > ZavahTweaks is on.
 -------------------------------------------------------------------------------
-local unitTooltipCallbacks = {}
-function ns.OnUnitTooltip(fn)
-    unitTooltipCallbacks[#unitTooltipCallbacks + 1] = fn
+local skinCallbacks = {}
+function ns.OnEllesmereSkin(fn)
+    skinCallbacks[#skinCallbacks + 1] = fn
 end
 
-local function OnUnitTooltip(tt, data)
-    if tt ~= GameTooltip or tt:IsForbidden() then return end
-    local unit = ns.ResolveTooltipUnit(tt, data)
-    for i = 1, #unitTooltipCallbacks do
-        SafeCall(unitTooltipCallbacks[i], tt, unit, data)
-    end
-end
-
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, OnUnitTooltip)
-else
-    GameTooltip:HookScript("OnTooltipSetUnit", OnUnitTooltip)
+if EllesmereUI and EllesmereUI.RegisterSkin then
+    EllesmereUI.RegisterSkin(ADDON_NAME, function(S)
+        for i = 1, #skinCallbacks do
+            SafeCall(skinCallbacks[i], S)
+        end
+    end)
 end
 
 -------------------------------------------------------------------------------
