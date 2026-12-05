@@ -1,8 +1,9 @@
 -------------------------------------------------------------------------------
---  World map: every open shows the player's zone fully zoomed in and centered
---  on the player, and keeps following the player while open. Dragging the map
---  stops following until the next open (or a double-click on the map). With
---  the map open, entering a new zone switches to its map. One on/off setting.
+--  World map: every open shows the player's zone centered on the player, at
+--  the zoom last left on that map with the wheel (or the last zoom used, for
+--  maps never zoomed), and keeps following the player while open. Dragging
+--  the map stops following until the next open (or a double-click on the
+--  map). With the map open, entering a new zone switches to its map.
 --
 --  Based on Persistent World Map by LudiusMaximus
 --  (MIT License, Copyright (c) 2020-2026 LudiusMaximus).
@@ -27,20 +28,18 @@ local module = ns.RegisterModule({
     name = "World Map",
     defaults = {
         worldMapEnabled = true,
-        worldMapZoomZone = 100, -- % between fully zoomed out (0) and in (100)
-        worldMapZoomCity = 100,
+        -- Remembered zoom, 0 (fully out) .. 1 (fully in), on a log scale so it
+        -- carries over between maps of different sizes and map resizes.
+        -- worldMapZoomByMap = { [mapID] = zoom } is created on first use
+        -- (a table default would be shared with ns.DEFAULTS).
+        worldMapZoomLast = 1,
     },
     options = {
         { type = "checkbox", key = "worldMapEnabled", label = "World map zoomed on player",
-          tooltip = "Opens the world map on your zone, fully zoomed in and centered on your character, and follows you while "
-              .. "it's open (drag the map to stop, double-click it to follow again). Entering a new zone with the map open "
-              .. "switches to its map. Inside instances the map is Blizzard's own." },
-        { type = "slider", key = "worldMapZoomZone", label = "Zoom level (zones)",
-          tooltip = "How far the map zooms in on your character in zones: 100% is fully zoomed in, 0% shows the whole map.",
-          min = 0, max = 100, step = 5, format = function(v) return v .. "%" end },
-        { type = "slider", key = "worldMapZoomCity", label = "Zoom level (cities)",
-          tooltip = "How far the map zooms in on your character in cities: 100% is fully zoomed in, 0% shows the whole map.",
-          min = 0, max = 100, step = 5, format = function(v) return v .. "%" end },
+          tooltip = "Opens the world map on your zone, centered on your character, and follows you while it's open "
+              .. "(drag the map to stop, double-click it to follow again). Each map remembers the zoom you leave it at "
+              .. "with the mouse wheel; maps you haven't zoomed yet use the last zoom you set. Entering a new zone with "
+              .. "the map open switches to its map. Inside instances the map is Blizzard's own." },
     },
 })
 
@@ -228,24 +227,43 @@ local function UpdateThirdPartyPinScales()
     Walk(sc.Child, 0)
 end
 
-local IS_CITY_FLAG = Enum.UIMapFlag and Enum.UIMapFlag.IsCityMap
-local function IsCityMap(mapID)
-    if not mapID or not IS_CITY_FLAG or not bit then return false end
-    local info = C_Map.GetMapInfo(mapID)
-    return info and type(info.flags) == "number" and bit.band(info.flags, IS_CITY_FLAG) ~= 0 or false
-end
-
--- Canvas scale for the zoom setting of the shown map (cities have their own).
--- Interpolated on a log scale so every slider step zooms by the same factor.
-local function TargetScale()
+-- Zoom memory. Stored as 0..1 between the shown map's min and max scale, on a
+-- log scale (each wheel step is a fixed factor), so it survives map resizes.
+local function ScaleRange()
     local minScale, maxScale = sc:GetScaleForMinZoom(), sc:GetScaleForMaxZoom()
-    if not minScale or not maxScale or minScale <= 0 or minScale >= maxScale then return maxScale end
-    local setting = IsCityMap(map:GetMapID()) and ns.db.worldMapZoomCity or ns.db.worldMapZoomZone
-    local p = Clamp((tonumber(setting) or 100) / 100, 0, 1)
-    return minScale * (maxScale / minScale) ^ p
+    if not minScale or not maxScale or minScale <= 0 or minScale >= maxScale then return nil end
+    return minScale, maxScale
 end
 
--- Zoomed in as set, centered on the player. No-op where the player isn't on
+local function SavedZoom(mapID)
+    local byMap = ns.db.worldMapZoomByMap
+    local z = type(byMap) == "table" and mapID and byMap[mapID] or ns.db.worldMapZoomLast
+    return Clamp(tonumber(z) or 1, 0, 1)
+end
+
+-- Called after the player zooms with the wheel.
+local function RememberZoom()
+    local mapID = map:GetMapID()
+    local minScale, maxScale = ScaleRange()
+    if not mapID or not minScale then return end
+    -- targetScale is where Blizzard's zoom animation is heading.
+    local scale = tonumber(sc.targetScale) or sc:GetCanvasScale()
+    if not scale then return end
+    local z = Clamp(math.log(scale / minScale) / math.log(maxScale / minScale), 0, 1)
+    z = math.floor(z * 1000 + 0.5) / 1000
+    if type(ns.db.worldMapZoomByMap) ~= "table" then ns.db.worldMapZoomByMap = {} end
+    ns.db.worldMapZoomByMap[mapID] = z
+    ns.db.worldMapZoomLast = z
+end
+
+-- Canvas scale for the shown map's remembered zoom.
+local function TargetScale()
+    local minScale, maxScale = ScaleRange()
+    if not minScale then return sc:GetScaleForMaxZoom() end
+    return minScale * (maxScale / minScale) ^ SavedZoom(map:GetMapID())
+end
+
+-- At the remembered zoom, centered on the player. No-op where the player isn't on
 -- the shown map (instances, other continents): that map stays Blizzard's.
 local function ZoomToPlayer()
     local mapID = map:GetMapID()
@@ -282,30 +300,22 @@ end
 -------------------------------------------------------------------------------
 local lastViewedMapWasCurrentMap = false
 
-local function ResetMap(preserveZoom)
+local function ResetMap()
     if not CanReposition() then return end
     local playerMap = PlayerMapID()
     if not playerMap then return end
     InstallPinGuards()
-    local prevScale = sc:GetCanvasScale()
     map:SetMapID(playerMap)
-    if preserveZoom and prevScale then
-        local scale = Clamp(prevScale, sc:GetScaleForMinZoom(), sc:GetScaleForMaxZoom())
-        ClampedPanAndZoom(scale, sc:GetCurrentScrollX(), sc:GetCurrentScrollY())
-    end
     lastViewedMapWasCurrentMap = true
 end
 
 -- Follow the player into a new zone when they were looking at their own.
 local function CheckMap()
     if not Enabled() or not map:IsShown() then return end
-    local playerMap = PlayerMapID()
-    if lastViewedMapWasCurrentMap and CanReposition() and map:GetMapID() ~= playerMap then
-        -- Keep the zoom while following, unless going in or out of a city
-        -- (each has its own zoom setting).
-        local sameKind = IsCityMap(map:GetMapID()) == IsCityMap(playerMap)
-        ResetMap(following and sameKind)
-        if following and not sameKind then ZoomToPlayer() end
+    if lastViewedMapWasCurrentMap and CanReposition() and map:GetMapID() ~= PlayerMapID() then
+        ResetMap()
+        -- The new map's own remembered zoom.
+        if following then ZoomToPlayer() end
     end
 end
 
@@ -324,11 +334,14 @@ end
 
 function module.Refresh()
     if not installed then return end
-    if not Enabled() then StopFollowing(); return end
-    -- A zoom slider moved with the map open: show it now.
-    if following and map:IsShown() then ZoomToPlayer() end
+    if not Enabled() then StopFollowing() end
 end
-module.OnLoad = module.Refresh
+
+function module.OnLoad()
+    -- Settings of the old zoom sliders, replaced by the remembered zoom.
+    ns.db.worldMapZoomZone, ns.db.worldMapZoomCity = nil, nil
+    module.Refresh()
+end
 
 -------------------------------------------------------------------------------
 --  Install (Blizzard_WorldMap may be load-on-demand)
@@ -363,6 +376,11 @@ local function Install()
             StartFollowing()
         end
         lastClickTime = now
+    end)
+
+    -- Runs after Blizzard's own wheel zoom has set its target.
+    sc:HookScript("OnMouseWheel", function()
+        if Enabled() then RememberZoom() end
     end)
 
     sc:HookScript("OnUpdate", function(self)
